@@ -31,6 +31,7 @@ import org.agrona.concurrent.UnsafeBuffer;
 import org.agrona.concurrent.YieldingIdleStrategy;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.util.SetSystemProperty;
 
 class MetricsRecorderTest {
 
@@ -104,14 +105,10 @@ class MetricsRecorderTest {
   }
 
   @Test
+  @SetSystemProperty(key = METRICS_DIRECTORY_NAME_PROP_NAME, value = NULL_VALUE)
   void testNullMarkerInSystemProperty() {
-    System.setProperty(METRICS_DIRECTORY_NAME_PROP_NAME, NULL_VALUE);
-    try {
-      assertEquals(
-          DEFAULT_METRICS_DIR_NAME, new Context().metricsDirectoryName(), "metricsDirectoryName");
-    } finally {
-      System.clearProperty(METRICS_DIRECTORY_NAME_PROP_NAME);
-    }
+    assertEquals(
+        DEFAULT_METRICS_DIR_NAME, new Context().metricsDirectoryName(), "metricsDirectoryName");
   }
 
   @Test

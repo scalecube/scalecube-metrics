@@ -26,6 +26,7 @@ import org.agrona.concurrent.status.CountersReader;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.util.SetSystemProperty;
 
 class CountersRegistryTest {
 
@@ -98,16 +99,12 @@ class CountersRegistryTest {
   }
 
   @Test
+  @SetSystemProperty(key = COUNTERS_DIR_NAME_PROP_NAME, value = NULL_VALUE)
   void testNullMarkerInSystemProperty() {
-    System.setProperty(COUNTERS_DIR_NAME_PROP_NAME, NULL_VALUE);
-    try {
-      assertEquals(
-          DEFAULT_COUNTERS_DIR_NAME,
-          new CountersRegistry.Context().countersDirectoryName(),
-          "countersDirectoryName");
-    } finally {
-      System.clearProperty(COUNTERS_DIR_NAME_PROP_NAME);
-    }
+    assertEquals(
+        DEFAULT_COUNTERS_DIR_NAME,
+        new CountersRegistry.Context().countersDirectoryName(),
+        "countersDirectoryName");
   }
 
   @Test
