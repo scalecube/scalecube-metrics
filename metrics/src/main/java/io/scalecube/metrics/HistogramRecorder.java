@@ -22,7 +22,7 @@ class HistogramRecorder implements HistogramMetric {
       long resolutionMs) {
     this.keyBuffer = keyBuffer;
     this.highestTrackableValue = highestTrackableValue;
-    this.conversionFactor = Math.round(conversionFactor * 1000.0) / 1000.0;
+    this.conversionFactor = conversionFactor;
     this.resolutionMs = resolutionMs;
     current = new Histogram(highestTrackableValue, NUMBER_OF_SIGNIFICANT_VALUE_DIGITS);
     swap = new Histogram(highestTrackableValue, NUMBER_OF_SIGNIFICANT_VALUE_DIGITS);
