@@ -124,6 +124,28 @@ class HistogramMetricTest {
     }
 
     @Test
+    void testNegativeValueIsRecordedAsZero() {
+      final var histogram =
+          metricsRecorder.newHistogram(
+              keyFlyweight -> keyFlyweight.tagsCount(1).stringValue("name", "foo"),
+              HIGHEST_TRACKABLE_VALUE,
+              CONVERSION_FACTOR,
+              RESOLUTION);
+      metricsRecorder.agentInvoker().invoke(); // on-board
+
+      histogram.record(-1);
+      histogram.record(Long.MIN_VALUE);
+
+      advanceClock(RESOLUTION);
+      metricsRecorder.agentInvoker().invoke();
+      metricsReaderAgent.doWork();
+
+      metricsHandler.assertHasRead();
+      assertEquals(2, metricsHandler.distinct.getTotalCount(), "distinct.totalCount");
+      assertEquals(0, metricsHandler.distinct.getMaxValue(), "distinct.maxValue");
+    }
+
+    @Test
     void testRepeatedSemantic() {
       final var name = "foo";
       final var histogram =

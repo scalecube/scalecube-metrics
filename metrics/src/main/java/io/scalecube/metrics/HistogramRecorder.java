@@ -36,7 +36,7 @@ class HistogramRecorder implements HistogramMetric {
   @Override
   public void record(long value) {
     final var histogram = current;
-    histogram.recordValue(Math.min(value, highestTrackableValue));
+    histogram.recordValue(Math.max(0, Math.min(value, highestTrackableValue)));
   }
 
   long highestTrackableValue() {
