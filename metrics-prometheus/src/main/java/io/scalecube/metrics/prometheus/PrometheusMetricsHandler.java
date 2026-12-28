@@ -2,7 +2,7 @@ package io.scalecube.metrics.prometheus;
 
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
-import java.io.BufferedOutputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.OutputStreamWriter;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
@@ -44,20 +44,23 @@ public class PrometheusMetricsHandler implements HttpHandler {
 
   @Override
   public void handle(HttpExchange exchange) {
-    final var responseHeaders = exchange.getResponseHeaders();
-    responseHeaders.set("Content-Type", "text/plain; version=0.0.4; charset=utf-8");
-    responseHeaders.set("Content-Encoding", "gzip");
-    final var start = System.currentTimeMillis();
-
-    try (var writer =
-        new OutputStreamWriter(
-            new GZIPOutputStream(new BufferedOutputStream(exchange.getResponseBody())),
-            StandardCharsets.UTF_8)) {
-      exchange.sendResponseHeaders(200, 0);
-      for (var prometheusWriter : prometheusWriters) {
-        prometheusWriter.write(writer);
+    try {
+      // Written in full before the response starts, so that an error results in HTTP 500
+      final var body = new ByteArrayOutputStream();
+      try (var writer =
+          new OutputStreamWriter(new GZIPOutputStream(body), StandardCharsets.UTF_8)) {
+        for (var prometheusWriter : prometheusWriters) {
+          prometheusWriter.write(writer);
+        }
       }
-      writer.flush();
+
+      final var responseHeaders = exchange.getResponseHeaders();
+      responseHeaders.set("Content-Type", "text/plain; version=0.0.4; charset=utf-8");
+      responseHeaders.set("Content-Encoding", "gzip");
+      exchange.sendResponseHeaders(200, body.size());
+      try (var outputStream = exchange.getResponseBody()) {
+        body.writeTo(outputStream);
+      }
     } catch (Exception e) {
       if (isBrokenPipe(e)) {
         LOGGER.warn("Broken pipe occurred while sending metrics (client likely closed connection)");

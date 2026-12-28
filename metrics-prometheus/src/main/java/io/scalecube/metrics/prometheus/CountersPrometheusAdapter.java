@@ -1,18 +1,17 @@
 package io.scalecube.metrics.prometheus;
 
 import static io.scalecube.metrics.MetricNames.sanitizeName;
+import static io.scalecube.metrics.prometheus.PrometheusLabels.formatLabels;
+import static io.scalecube.metrics.prometheus.PrometheusLabels.toTags;
 
 import io.scalecube.metrics.CounterDescriptor;
 import io.scalecube.metrics.CountersHandler;
-import io.scalecube.metrics.Key;
 import io.scalecube.metrics.KeyCodec;
 import java.io.IOException;
 import java.io.OutputStreamWriter;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
-import java.util.stream.Collectors;
 
 /**
  * Adapter that translates counters (backed by {@link org.agrona.concurrent.status.AtomicCounter})
@@ -55,44 +54,11 @@ public class CountersPrometheusAdapter implements CountersHandler, PrometheusWri
       if (name != null) {
         writer
             .append(sanitizeName(name))
-            .append(formatLabels(toTags(key)))
+            .append(formatLabels(toTags(tags, key)))
             .append(" ")
             .append(String.valueOf(descriptor.value()))
             .append("\n");
       }
     }
-  }
-
-  private static String formatLabels(Map<String, String> labels) {
-    if (labels == null || labels.isEmpty()) {
-      return "";
-    }
-
-    return labels.entrySet().stream()
-        .filter(entry -> !"name".equals(entry.getKey()))
-        .map(
-            entry ->
-                sanitizeName(entry.getKey()) + "=\"" + escapeLabelValue(entry.getValue()) + "\"")
-        .collect(Collectors.joining(",", "{", "}"));
-  }
-
-  private static String escapeLabelValue(String value) {
-    // Escape backslashes and quotes as per Prometheus spec
-    return value.replace("\\", "\\\\").replace("\"", "\\\"");
-  }
-
-  private Map<String, String> toTags(Key key) {
-    final var allTags = new HashMap<String, String>();
-    if (tags != null) {
-      allTags.putAll(tags);
-    }
-
-    for (var entry : key.tags().entrySet()) {
-      final var tagId = entry.getKey();
-      final var value = entry.getValue();
-      allTags.put(tagId, String.valueOf(value));
-    }
-
-    return allTags;
   }
 }

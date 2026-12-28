@@ -2,6 +2,7 @@ package io.scalecube.metrics;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.util.Locale;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -75,5 +76,16 @@ class MetricNamesTest {
   @Test
   void testSanitizeName_multipleUpperCaseBlocks() {
     assertEquals("ssl_tls_config", MetricNames.sanitizeName("SSL_TLSConfig"));
+  }
+
+  @Test
+  void testSanitizeName_doesNotDependOnDefaultLocale() {
+    final var defaultLocale = Locale.getDefault();
+    Locale.setDefault(Locale.forLanguageTag("tr"));
+    try {
+      assertEquals("io_time", MetricNames.sanitizeName("IO_TIME"));
+    } finally {
+      Locale.setDefault(defaultLocale);
+    }
   }
 }
