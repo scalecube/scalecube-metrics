@@ -9,6 +9,7 @@ import org.agrona.CloseHelper;
 import org.agrona.concurrent.status.AtomicCounter;
 import org.agrona.concurrent.status.CountersReader;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -21,6 +22,20 @@ public class CounterAllocatorTest {
   @AfterEach
   void tearDown() {
     CloseHelper.quietCloseAll(countersRegistry);
+  }
+
+  @Test
+  void testCounterWithoutTagsAfterCounterWithTags() {
+    countersRegistry = CountersRegistry.create();
+    final var countersManager = countersRegistry.countersManager();
+    final var allocator = new CounterAllocator(countersManager);
+
+    allocator.newCounter(TYPE_ID, "tagged", key -> key.tagsCount(1).stringValue("foo", "bar"));
+    final var counter = allocator.newCounter(TYPE_ID, "untagged", null);
+
+    final var descriptor = CounterDescriptor.getCounter(countersManager, counter.id());
+    final var tags = new KeyCodec().decodeKey(descriptor.keyBuffer(), 0).tags();
+    assertEquals(0, tags.size(), () -> "tags: " + tags);
   }
 
   @ValueSource(ints = {2 * 1024 * 1024, 4 * 1024 * 1024, 8 * 1024 * 1024, 16 * 1024 * 1024})
