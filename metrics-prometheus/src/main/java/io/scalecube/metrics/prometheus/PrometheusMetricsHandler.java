@@ -57,7 +57,8 @@ public class PrometheusMetricsHandler implements HttpHandler {
       final var responseHeaders = exchange.getResponseHeaders();
       responseHeaders.set("Content-Type", "text/plain; version=0.0.4; charset=utf-8");
       responseHeaders.set("Content-Encoding", "gzip");
-      exchange.sendResponseHeaders(200, body.size());
+      // Not body.size(): with a fixed length JDK leaks the socket if the client has disconnected
+      exchange.sendResponseHeaders(200, 0);
       try (var outputStream = exchange.getResponseBody()) {
         body.writeTo(outputStream);
       }
