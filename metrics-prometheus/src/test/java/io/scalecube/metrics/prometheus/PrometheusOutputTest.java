@@ -50,20 +50,19 @@ class PrometheusOutputTest {
   @Test
   void writesHistogram() throws IOException {
     final var histogram = new Histogram(1_000_000_000L, 3);
-    histogram.recordValue(400);
+    histogram.recordValue(12351);
     final var key = key("latency", "a\nb\\c\"d");
 
     final var adapter = new MetricsPrometheusAdapter(null);
     adapter.onHistogram(
-        1, key.buffer(), 0, key.length(), histogram, histogram, 1_000_000_000L, 1e-9);
+        1, key.buffer(), 0, key.length(), histogram, histogram, 1_000_000_000L, 1e-3);
 
     final var lines = write(adapter).split("\n");
     assertEquals(11, lines.length, "9 percentiles, max, count");
     for (int i = 0; i < 10; i++) {
       final var line = lines[i];
       assertTrue(line.contains("foo=\"a\\nb\\\\c\\\"d\""), line);
-      final var value = Double.parseDouble(line.substring(line.lastIndexOf(' ') + 1));
-      assertEquals(400e-9, value, 1e-12, line);
+      assertTrue(line.endsWith(" 12.351"), line);
     }
     assertEquals("latency_count{foo=\"a\\nb\\\\c\\\"d\"} 1", lines[10]);
   }
