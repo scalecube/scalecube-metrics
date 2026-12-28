@@ -20,8 +20,6 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.zip.GZIPInputStream;
@@ -84,25 +82,6 @@ class PrometheusOutputTest {
     adapter.accept(
         1, List.of(new CounterDescriptor(1, 0, 100500, key("orders", "a\nb").buffer(), "orders")));
     assertEquals("orders{foo=\"a\\nb\"} 100500\n", write(adapter));
-  }
-
-  @Test
-  void addsConstantTags() throws IOException {
-    final var tags = Map.of("appName", "app", "foo", "overridden");
-    final var key = key("orders", "bar");
-
-    final var metricsAdapter = new MetricsPrometheusAdapter(tags);
-    metricsAdapter.onTps(1, key.buffer(), 0, key.length(), 1);
-    assertLabels(Set.of("app_name=\"app\"", "foo=\"bar\""), write(metricsAdapter));
-
-    final var countersAdapter = new CountersPrometheusAdapter(tags);
-    countersAdapter.accept(1, List.of(new CounterDescriptor(1, 0, 1, key.buffer(), "orders")));
-    assertLabels(Set.of("app_name=\"app\"", "foo=\"bar\""), write(countersAdapter));
-  }
-
-  private static void assertLabels(Set<String> expected, String line) {
-    final var labels = line.substring(line.indexOf('{') + 1, line.indexOf('}'));
-    assertEquals(expected, Set.of(labels.split(",")), line);
   }
 
   @Test

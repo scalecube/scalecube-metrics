@@ -1,17 +1,17 @@
 package io.scalecube.metrics.prometheus;
 
 import static io.scalecube.metrics.MetricNames.sanitizeName;
-import static io.scalecube.metrics.prometheus.PrometheusLabels.formatLabels;
-import static io.scalecube.metrics.prometheus.PrometheusLabels.toTags;
 
 import io.scalecube.metrics.Key;
 import io.scalecube.metrics.KeyCodec;
 import io.scalecube.metrics.MetricsHandler;
 import java.io.IOException;
 import java.io.OutputStreamWriter;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 import org.HdrHistogram.Histogram;
 import org.agrona.DirectBuffer;
 
@@ -75,7 +75,7 @@ public class MetricsPrometheusAdapter implements MetricsHandler, PrometheusWrite
           key,
           new HistogramItem(
               name,
-              toTags(tags, key),
+              toTags(key),
               percentileValues,
               distinct.getMaxValue(),
               distinct.getTotalCount(),
@@ -89,7 +89,7 @@ public class MetricsPrometheusAdapter implements MetricsHandler, PrometheusWrite
     final var key = keyCodec.decodeKey(keyBuffer, keyOffset);
     final var name = key.stringValue("name");
     if (name != null) {
-      tpsValues.put(key, new TpsItem(name, toTags(tags, key), value));
+      tpsValues.put(key, new TpsItem(name, toTags(key), value));
     }
   }
 
@@ -115,7 +115,7 @@ public class MetricsPrometheusAdapter implements MetricsHandler, PrometheusWrite
           .append(sanitizeName(name))
           .append(formatLabels(addTag(tags, "p", formatPercentile(PERCENTILES[i]))))
           .append(" ")
-          .append(String.valueOf(histogramItem.percentileValues()[i] * conversionFactor))
+          .append(formatDouble(histogramItem.percentileValues()[i] * conversionFactor))
           .append("\n");
     }
 
@@ -124,7 +124,7 @@ public class MetricsPrometheusAdapter implements MetricsHandler, PrometheusWrite
         .append(sanitizeName(name))
         .append(formatLabels(addTag(tags, "p", "max")))
         .append(" ")
-        .append(String.valueOf(histogramItem.maxValue() * conversionFactor))
+        .append(formatDouble(histogramItem.maxValue() * conversionFactor))
         .append("\n");
 
     // Count
@@ -156,12 +156,49 @@ public class MetricsPrometheusAdapter implements MetricsHandler, PrometheusWrite
     return map;
   }
 
+  private static String formatLabels(Map<String, String> labels) {
+    if (labels == null || labels.isEmpty()) {
+      return "";
+    }
+
+    return labels.entrySet().stream()
+        .filter(entry -> !"name".equals(entry.getKey()))
+        .map(
+            entry ->
+                sanitizeName(entry.getKey()) + "=\"" + escapeLabelValue(entry.getValue()) + "\"")
+        .collect(Collectors.joining(",", "{", "}"));
+  }
+
+  private static String escapeLabelValue(String value) {
+    // Escape backslashes, quotes and line feeds as per Prometheus spec
+    return value.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n");
+  }
+
   private static String formatPercentile(double value) {
     if (value == Math.floor(value)) {
       return String.valueOf((int) value);
     } else {
       return String.valueOf(value);
     }
+  }
+
+  private static String formatDouble(double upperBound) {
+    return String.valueOf(upperBound);
+  }
+
+  private Map<String, String> toTags(Key key) {
+    final var allTags = new HashMap<String, String>();
+    if (tags != null) {
+      allTags.putAll(tags);
+    }
+
+    for (var entry : key.tags().entrySet()) {
+      final var tagId = entry.getKey();
+      final var value = entry.getValue();
+      allTags.put(tagId, String.valueOf(value));
+    }
+
+    return allTags;
   }
 
   private record HistogramItem(

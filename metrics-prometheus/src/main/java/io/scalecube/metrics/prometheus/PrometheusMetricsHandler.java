@@ -44,23 +44,21 @@ public class PrometheusMetricsHandler implements HttpHandler {
 
   @Override
   public void handle(HttpExchange exchange) {
-    try {
-      // Written in full before the response starts, so that an error results in HTTP 500
-      final var body = new ByteArrayOutputStream();
-      try (var writer =
-          new OutputStreamWriter(new GZIPOutputStream(body), StandardCharsets.UTF_8)) {
-        for (var prometheusWriter : prometheusWriters) {
-          prometheusWriter.write(writer);
-        }
-      }
+    final var responseHeaders = exchange.getResponseHeaders();
+    responseHeaders.set("Content-Type", "text/plain; version=0.0.4; charset=utf-8");
+    responseHeaders.set("Content-Encoding", "gzip");
 
-      final var responseHeaders = exchange.getResponseHeaders();
-      responseHeaders.set("Content-Type", "text/plain; version=0.0.4; charset=utf-8");
-      responseHeaders.set("Content-Encoding", "gzip");
-      // Not body.size(): with a fixed length JDK leaks the socket if the client has disconnected
+    final var body = new ByteArrayOutputStream();
+    try (var writer = new OutputStreamWriter(new GZIPOutputStream(body), StandardCharsets.UTF_8)) {
+      for (var prometheusWriter : prometheusWriters) {
+        prometheusWriter.write(writer);
+      }
+      writer.close();
+
+      // Sent only when all metrics are written, so that an error results in HTTP 500
       exchange.sendResponseHeaders(200, 0);
-      try (var outputStream = exchange.getResponseBody()) {
-        body.writeTo(outputStream);
+      try (var responseBody = exchange.getResponseBody()) {
+        body.writeTo(responseBody);
       }
     } catch (Exception e) {
       if (isBrokenPipe(e)) {
