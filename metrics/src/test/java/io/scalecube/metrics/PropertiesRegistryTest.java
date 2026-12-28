@@ -2,10 +2,12 @@ package io.scalecube.metrics;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.UUID;
 import org.agrona.CloseHelper;
 import org.agrona.concurrent.status.CountersManager;
+import org.agrona.concurrent.status.CountersReader;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -72,6 +74,19 @@ class PropertiesRegistryTest {
     assertNull(PropertiesRegistry.getBooleanProperty(countersManager, "nonexistent"));
     assertNull(
         PropertiesRegistry.getEnumProperty(countersManager, "nonexistent", SampleEnum::valueOf));
+  }
+
+  @Test
+  void putThrowsWhenBufferIsFull() {
+    final var maxCounters =
+        countersRegistry.context().countersValuesBufferLength() / CountersReader.COUNTER_LENGTH;
+    for (int i = 0; i < maxCounters; i++) {
+      countersManager.newCounter("name-" + i);
+    }
+
+    assertThrows(IllegalStateException.class, () -> propertiesRegistry.put("foo", 1));
+    assertThrows(IllegalStateException.class, () -> propertiesRegistry.put("foo", 2));
+    assertEquals("name-0", countersManager.getCounterLabel(0), "real counter must not change");
   }
 
   enum SampleEnum {
