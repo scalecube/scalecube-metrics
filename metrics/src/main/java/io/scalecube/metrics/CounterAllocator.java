@@ -46,6 +46,7 @@ public class CounterAllocator {
    * @return newly allocated {@link AtomicCounter}
    */
   public AtomicCounter newCounter(int typeId, String name, Consumer<KeyFlyweight> consumer) {
+    keyFlyweight.wrap(keyBuffer, 0).tagsCount(0); // drops tags of the previous counter
     final var nameLength = nameBuffer.putStringWithoutLengthAscii(0, name);
     if (consumer != null) {
       consumer.accept(keyFlyweight.wrap(keyBuffer, 0));
