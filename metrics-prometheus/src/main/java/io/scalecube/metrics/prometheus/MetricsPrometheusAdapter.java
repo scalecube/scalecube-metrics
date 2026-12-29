@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.io.OutputStreamWriter;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
@@ -170,8 +171,8 @@ public class MetricsPrometheusAdapter implements MetricsHandler, PrometheusWrite
   }
 
   private static String escapeLabelValue(String value) {
-    // Escape backslashes and quotes as per Prometheus spec
-    return value.replace("\\", "\\\\").replace("\"", "\\\"");
+    // Escape backslashes, quotes and line feeds as per Prometheus spec
+    return value.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n");
   }
 
   private static String formatPercentile(double value) {
@@ -183,7 +184,7 @@ public class MetricsPrometheusAdapter implements MetricsHandler, PrometheusWrite
   }
 
   private static String formatDouble(double upperBound) {
-    return String.format("%.3f", upperBound);
+    return String.format(Locale.ROOT, "%.3f", upperBound);
   }
 
   private Map<String, String> toTags(Key key) {

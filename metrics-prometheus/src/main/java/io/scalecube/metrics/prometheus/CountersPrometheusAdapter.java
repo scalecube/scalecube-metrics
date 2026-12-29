@@ -77,8 +77,8 @@ public class CountersPrometheusAdapter implements CountersHandler, PrometheusWri
   }
 
   private static String escapeLabelValue(String value) {
-    // Escape backslashes and quotes as per Prometheus spec
-    return value.replace("\\", "\\\\").replace("\"", "\\\"");
+    // Escape backslashes, quotes and line feeds as per Prometheus spec
+    return value.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n");
   }
 
   private Map<String, String> toTags(Key key) {
