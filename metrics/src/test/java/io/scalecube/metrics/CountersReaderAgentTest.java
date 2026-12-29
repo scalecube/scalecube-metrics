@@ -22,9 +22,11 @@ import java.io.RandomAccessFile;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.time.Duration;
+import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.agrona.concurrent.CachedEpochClock;
+import org.agrona.concurrent.status.CountersReader;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -156,6 +158,33 @@ class CountersReaderAgentTest {
                     assertEquals(name, counterDescriptor.label(), "label");
                     assertEquals(value, counterDescriptor.value(), "value");
                   }));
+    }
+  }
+
+  @Test
+  void testCounterWithTruncatedKeyIsSkipped() {
+    try (final var countersRegistry = CountersRegistry.create()) {
+      final var counterAllocator = new CounterAllocator(countersRegistry.countersManager());
+      counterAllocator.newCounter("before", null);
+      counterAllocator.newCounter(
+          "truncated",
+          flyweight ->
+              flyweight
+                  .tagsCount(2)
+                  .stringValue("foo", "x".repeat(CountersReader.MAX_KEY_LENGTH / 2))
+                  .stringValue("bar", "y".repeat(CountersReader.MAX_KEY_LENGTH / 2)));
+      counterAllocator.newCounter("after", flyweight -> flyweight.tagsCount(0));
+
+      agent.doWork();
+      assertEquals(State.READ_COUNTERS, agent.state());
+      verify(countersHandler)
+          .accept(
+              anyLong(),
+              assertArg(
+                  list ->
+                      assertEquals(
+                          List.of("before", "after"),
+                          list.stream().map(CounterDescriptor::label).toList())));
     }
   }
 

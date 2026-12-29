@@ -172,7 +172,18 @@ public class CountersReaderAgent implements Agent {
           final var keyBufferCopy = new UnsafeBuffer(new byte[keyBuffer.capacity()]);
           keyBuffer.getBytes(0, keyBufferCopy, 0, keyBufferCopy.capacity());
           final var counter = new CounterDescriptor(counterId, typeId, value, keyBufferCopy, label);
-          final var key = keyCodec.decodeKey(keyBufferCopy, 0);
+          final Key key;
+          try {
+            key = keyCodec.decodeKey(keyBufferCopy, 0);
+          } catch (Exception e) {
+            LOGGER.warn(
+                "[{}] Skipped counter with undecodable key, counterId: {}, label: {}, cause: {}",
+                roleName(),
+                counterId,
+                label,
+                e.toString());
+            return;
+          }
 
           if (hasWriteEpochId(key)) {
             writeGroups.computeIfAbsent(writeEpochId(key), k -> new IntHashSet()).add(counterId);
