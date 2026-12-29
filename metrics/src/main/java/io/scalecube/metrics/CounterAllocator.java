@@ -106,7 +106,13 @@ public class CounterAllocator {
     }
   }
 
-  /** Provides a counter when allocation fails. */
+  /**
+   * Provides a counter when {@link CountersManager} fails to allocate one, e.g. the counters buffer
+   * is full. May throw instead, then the caller of {@code newCounter} gets the exception.
+   *
+   * <p>Used by {@link CounterAllocator} and {@link ConcurrentCounters}, {@link #NOOP_FALLBACK} by
+   * default. {@link PropertiesRegistry} uses one that throws.
+   */
   @FunctionalInterface
   public interface Fallback {
 
