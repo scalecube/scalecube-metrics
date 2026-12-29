@@ -1,11 +1,16 @@
 package io.scalecube.metrics;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertSame;
 
 import io.scalecube.metrics.CountersRegistry.Context;
+import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 import org.agrona.CloseHelper;
+import org.agrona.concurrent.UnsafeBuffer;
 import org.agrona.concurrent.status.AtomicCounter;
 import org.agrona.concurrent.status.CountersReader;
 import org.junit.jupiter.api.AfterEach;
@@ -63,5 +68,34 @@ public class CounterAllocatorTest {
       }
       CloseHelper.quietCloseAll(counters);
     }
+  }
+
+  @Test
+  void testFullBuffer() {
+    countersRegistry = CountersRegistry.create();
+    final var countersManager = countersRegistry.countersManager();
+    final var allocator = new CounterAllocator(countersManager);
+    final var maxCounters =
+        countersRegistry.context().countersValuesBufferLength() / CountersReader.COUNTER_LENGTH;
+    for (int i = 0; i < maxCounters; i++) {
+      allocator.newCounter(TYPE_ID, "name-" + i, null);
+    }
+
+    allocator.newCounter(TYPE_ID, "one-too-many", null).increment();
+    assertEquals(0, countersManager.getCounterValue(0), "real counter must not change");
+
+    final Consumer<KeyFlyweight> key = k -> k.tagsCount(1).intValue("projectId", 1);
+    final var expected = new AtomicCounter(new UnsafeBuffer(ByteBuffer.allocateDirect(128)), 0);
+    final var custom =
+        new CounterAllocator(
+            countersManager,
+            (typeId, name, consumer, cause) -> {
+              assertEquals(TYPE_ID, typeId, "typeId");
+              assertEquals("one-too-many", name, "name");
+              assertSame(key, consumer, "consumer");
+              assertInstanceOf(IllegalStateException.class, cause, "cause");
+              return expected;
+            });
+    assertSame(expected, custom.newCounter(TYPE_ID, "one-too-many", key), "counter");
   }
 }
