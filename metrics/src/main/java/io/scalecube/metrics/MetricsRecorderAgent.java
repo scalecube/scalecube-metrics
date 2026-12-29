@@ -43,7 +43,10 @@ class MetricsRecorderAgent implements Agent {
     this.metricsTransmitter = metricsTransmitter;
     timerWheel =
         new DeadlineTimerWheel(
-            TimeUnit.MILLISECONDS, 0, TIMER_TICK_RESOLUTION, TIMER_TICKS_PER_WHEEL);
+            TimeUnit.MILLISECONDS,
+            epochClock.time(),
+            TIMER_TICK_RESOLUTION,
+            TIMER_TICKS_PER_WHEEL);
   }
 
   @Override
