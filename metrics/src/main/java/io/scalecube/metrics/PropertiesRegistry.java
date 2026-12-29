@@ -34,7 +34,14 @@ public class PropertiesRegistry {
   public PropertiesRegistry(CountersManager countersManager) {
     this.countersManager = countersManager;
     this.counterAllocatorHolder =
-        ThreadLocal.withInitial(() -> new CounterAllocator(this.countersManager));
+        ThreadLocal.withInitial(
+            () ->
+                new CounterAllocator(
+                    this.countersManager,
+                    // put() updates the label by counter id, so a no-op counter must not be used
+                    (typeId, name, consumer, cause) -> {
+                      throw new IllegalStateException("Cannot store property: " + name, cause);
+                    }));
   }
 
   /**

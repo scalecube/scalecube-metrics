@@ -11,10 +11,12 @@ import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import org.agrona.CloseHelper;
 import org.agrona.concurrent.status.AtomicCounter;
 import org.agrona.concurrent.status.CountersManager;
+import org.agrona.concurrent.status.CountersReader;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -253,5 +255,31 @@ class ConcurrentCountersTest {
         counter1,
         counter2,
         "Different key attributes with same typeId and name should create distinct counters");
+  }
+
+  @Test
+  void shouldUseFallbackWhenBufferIsFull() {
+    final var existing = concurrentCounters.counter("existing", null);
+    final var maxCounters =
+        countersRegistry.context().countersValuesBufferLength() / CountersReader.COUNTER_LENGTH;
+    for (int i = 1; i < maxCounters; i++) {
+      countersManager.newCounter("name-" + i);
+    }
+
+    concurrentCounters.counter("one-too-many", null).increment();
+    assertEquals(0, existing.get(), "real counter must not change");
+    assertSame(existing, concurrentCounters.counter("existing", null), "existing counter");
+
+    final var calls = new AtomicInteger();
+    final var custom =
+        new ConcurrentCounters(
+            countersManager,
+            (typeId, name, consumer, cause) -> {
+              calls.incrementAndGet();
+              return existing;
+            });
+    assertSame(existing, custom.counter("one-too-many", null), "custom fallback");
+    assertSame(existing, custom.counter("one-too-many", null), "custom fallback, second call");
+    assertEquals(1, calls.get(), "fallback must be called once per key");
   }
 }

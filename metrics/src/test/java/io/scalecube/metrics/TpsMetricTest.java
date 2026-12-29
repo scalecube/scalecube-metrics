@@ -24,6 +24,7 @@ class TpsMetricTest {
 
   @BeforeEach
   void beforeEach() {
+    epochClock.update(1_700_000_000_000L);
     metricsRecorder =
         MetricsRecorder.launch(
             new MetricsRecorder.Context().useAgentInvoker(true).epochClock(epochClock));
@@ -132,6 +133,25 @@ class TpsMetricTest {
         metricsHandler.assertName(name);
         metricsHandler.assertValue(4);
       }
+    }
+  }
+
+  @Test
+  void testWindowIsOneSecondWhenPolledEveryMillisecond() {
+    final var tps =
+        metricsRecorder.newTps(keyFlyweight -> keyFlyweight.tagsCount(1).stringValue("name", "a"));
+    metricsRecorder.agentInvoker().invoke(); // on-board
+
+    for (int i = 0; i < 20; i++) {
+      for (int j = 0; j < 1000; j++) {
+        tps.record();
+        epochClock.advance(1);
+        metricsRecorder.agentInvoker().invoke();
+      }
+      metricsReaderAgent.doWork();
+      metricsHandler.assertHasRead();
+      metricsHandler.assertValue(1000);
+      metricsHandler.reset();
     }
   }
 
